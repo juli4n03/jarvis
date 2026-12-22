@@ -453,7 +453,10 @@ function analisar(bloco) {
   nivel = Math.max(rms * 6, nivel * 0.85);
   if (telaAtiva) {  // modo tela: o Gemini ouve tudo e decide sozinho quando você terminou
     const pcm = new Int16Array(bloco.length);
-    for (let i = 0; i < bloco.length; i++) pcm[i] = Math.max(-1, Math.min(1, bloco[i])) * 32767;
+    // Enquanto ele fala, só passa voz firme (para interromper); o resto vira silêncio, contra o eco.
+    const passa = !fontes.size || rms > Math.max(0.03, ruido * 5);
+    if (passa) for (let i = 0; i < bloco.length; i++) pcm[i] = Math.max(-1, Math.min(1, bloco[i])) * 32767;
+    else if (rms < 0.012) ruido = ruido * 0.97 + rms * 0.03;
     enviar(pcm.buffer);
     return;
   }
@@ -533,17 +536,38 @@ async function compartilharTela() {
   await video.play();
   const quadro = document.createElement("canvas");
   const timer = setInterval(() => mandarQuadro(video, quadro), 1000);
-  telaAtiva = { fluxo, timer };
+  telaAtiva = { fluxo, timer, miniatura: null, enviadoEm: 0 };
   fluxo.getVideoTracks()[0].onended = () => { enviar({ tipo: "tela_fim" }); pararTela(); };
   enviar({ tipo: "tela_inicio" });
-  mensagem("nota", "Modo tela: o Gemini está vendo a sua tela e ouvindo o microfone.");
+  mensagem("nota", "Modo tela: o Gemini está vendo a sua tela e ouvindo o microfone. Use fone de ouvido, para ele não ouvir a própria voz.");
   $("tela").textContent = "Parar de compartilhar";
   $("tela").setAttribute("aria-pressed", "true");
   atualizar();
 }
 
+const MINI_L = 48, MINI_A = 27, REENVIO = 20000;
+const mini = Object.assign(document.createElement("canvas"), { width: MINI_L, height: MINI_A });
+
+// Diferença média (0 a 255) entre duas miniaturas em tons de cinza.
+function diferenca(a, b) {
+  if (!a || !b) return 255;
+  let soma = 0;
+  for (let i = 0; i < a.length; i++) soma += Math.abs(a[i] - b[i]);
+  return soma / a.length;
+}
+
 function mandarQuadro(video, quadro) {
-  if (!video.videoWidth) return;
+  if (!video.videoWidth || !telaAtiva) return;
+  // Tela parada não é mandada de novo: corta o custo de vídeo ao ler um PDF, por exemplo.
+  const ctx = mini.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(video, 0, 0, MINI_L, MINI_A);
+  const rgba = ctx.getImageData(0, 0, MINI_L, MINI_A).data;
+  const cinza = new Uint8Array(MINI_L * MINI_A);
+  for (let i = 0; i < cinza.length; i++) cinza[i] = (rgba[i * 4] * 3 + rgba[i * 4 + 1] * 6 + rgba[i * 4 + 2]) / 10;
+  const agora = performance.now();
+  if (diferenca(cinza, telaAtiva.miniatura) < 1.5 && agora - telaAtiva.enviadoEm < REENVIO) return;
+  telaAtiva.miniatura = cinza;
+  telaAtiva.enviadoEm = agora;
   const escala = Math.min(1, LARGURA_QUADRO / video.videoWidth);
   quadro.width = Math.round(video.videoWidth * escala);
   quadro.height = Math.round(video.videoHeight * escala);

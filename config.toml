@@ -25,6 +25,8 @@ velocidade_kokoro = 1.1
 # Modo tela: o Gemini ao vivo vê a tela compartilhada (um quadro por segundo) e ouve o microfone.
 modelo = "gemini-live-1"
 voz = "Charon"
+# Dólares por 1 milhão de tokens, por tipo. Cada turno cobra de novo o contexto da conversa.
+precos = { entrada_texto = 0.75, entrada_audio = 3.00, entrada_video = 1.00, saida_texto = 4.50, saida_audio = 12.00 }
 
 [consumo]
 # Moeda do seu saldo no Google AI Studio: "BRL" ou "USD". Ao informar o saldo na tela, você também escolhe.
@@ -74,10 +76,3 @@ saida = 2.50
 modelo = "modelos/whisper-large-v3-turbo"
 # Palavras que o Whisper deve reconhecer com mais facilidade
 vocabulario = "Jarvis, Claude, Gemini, Obsidian, Databricks, Polars, Python"
-
-# Modo tela. A entrada mistura vídeo (1,00), áudio (3,00) e texto (0,75): 1,50 é uma média estimada.
-[[consumo.precos]]
-modelo = "gemini-live-1"
-desde = 2026-01-01
-entrada = 1.50
-saida = 12.00

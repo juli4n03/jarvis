@@ -57,6 +57,7 @@ class Jarvis(FalaMixin, TelaMixin, AnexosMixin, RotinasMixin):
         self.projeto_avisado: dict[str, str] = {}  # conversa -> projeto já contado ao Claude
         self.ao_vivo: ao_vivo.AoVivo | None = None  # modo tela: Gemini ao vivo vendo a tela
         self.tarefa_ao_vivo: asyncio.Task | None = None
+        self.falas_tela: list[tuple[str, str]] = []  # do modo tela, ainda não contadas ao Claude
 
     # ---------- envio ----------
 
@@ -128,7 +129,7 @@ class Jarvis(FalaMixin, TelaMixin, AnexosMixin, RotinasMixin):
                 return
             self.ultima_pergunta = texto
             try:
-                await self.cerebro.perguntar(self.contar_consultas() + self.contar_projeto() + contar_anexos(anexos) + texto)
+                await self.cerebro.perguntar(self.contar_consultas() + self.contar_tela() + self.contar_projeto() + contar_anexos(anexos) + texto)
             except Exception as erro:
                 await self.enviar({"tipo": "erro", "texto": f"Não consegui falar com o Claude: {erro}"})
                 await self.enviar({"tipo": "fim_fala", "geracao": self.geracao})

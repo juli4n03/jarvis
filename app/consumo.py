@@ -72,11 +72,16 @@ def _preco(modelo: str, dia: date) -> dict | None:
     return max(validos, key=lambda p: p["desde"], default=None)
 
 
-def registrar_gemini(tipo: str, modelo: str, entrada: int, saida: int, estimado: bool = False) -> None:
-    """Soma um pedido ao dia. `tipo` é "voz" ou "texto"; `saida` inclui o raciocínio."""
+def registrar_gemini(tipo: str, modelo: str, entrada: int, saida: int, estimado: bool = False,
+                     usd: float | None = None) -> None:
+    """Soma um pedido ao dia. `tipo` é "voz", "texto" ou "tela"; `saida` inclui o raciocínio.
+
+    `usd` substitui o cálculo pela tabela de preços, quando quem chama já sabe o custo exato.
+    """
     hoje = date.today()
-    preco = _preco(modelo, hoje)
-    usd = (entrada * preco["entrada"] + saida * preco["saida"]) / 1e6 if preco else 0.0
+    preco = _preco(modelo, hoje) if usd is None else {"exato": True}
+    if usd is None:
+        usd = (entrada * preco["entrada"] + saida * preco["saida"]) / 1e6 if preco else 0.0
     with _trava:
         dia = _carregar()["gemini"]["dias"].setdefault(hoje.isoformat(), {})
         _somar(dia.setdefault(tipo, {}), entrada=entrada, saida=saida, usd=usd, pedidos=1,
