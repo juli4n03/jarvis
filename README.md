@@ -68,6 +68,8 @@ O que faz funcionar:
 
 - `app/`: o programa
   - `servidor.py`: liga o navegador, a voz e os modelos
+  - `ambiente.py`, `fala.py`, `tela.py`, `anexos.py`, `rotinas.py`: partes do servidor (configuração e log, fila de fala, modo tela, anexos, tarefas de fundo)
+  - `tests/`: testes automáticos
   - `cerebro.py`: conversa com o Claude e permissões
   - `gemini.py`: o "pergunte ao Gemini" e a voz do Gemini
   - `voz.py`: transcrição e voz local
@@ -83,6 +85,14 @@ O que faz funcionar:
 - `docs/`: arquitetura, diagrama do fluxo (`pipeline.canvas`, abre no Obsidian) e melhorias
 
 Para reinstalar as bibliotecas, rode `uv sync` dentro de `app`.
+
+## Testes e log
+
+Rode `uv run python -m pytest -q tests` dentro de `app`. Os testes não usam a rede nem tocam no cofre ou em `dados/`. O que aparece na janela preta também fica em `dados/jarvis.log`, até três arquivos de 1 MB.
+
+## Detecção da fala
+
+O servidor usa o Silero VAD para saber quando você começou e terminou de falar. Ele separa voz de ruído, como ventilador e teclado, e encerra a fala depois de 0,6 s de silêncio. Se ele cortar você no meio de uma frase, aumente `silencio_ms` em `[escuta]`. Com `detector = "volume"`, volta o detector antigo, que decide pelo volume na própria tela.
 
 ## Anexos
 

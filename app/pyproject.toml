@@ -24,3 +24,8 @@ environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
 required-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
 # A versão de GPU substitui o onnxruntime comum. A 1.26 é a última com CUDA 12, a mesma do Whisper.
 override-dependencies = ["onnxruntime ; sys_platform == 'never'"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

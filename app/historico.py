@@ -83,6 +83,8 @@ def ler(arquivo: Path) -> dict:
                 item = json.loads(linha)
             except ValueError:
                 continue
+            if not isinstance(item, dict):  # linha válida em JSON, mas não é um registro
+                continue
             tipo = item.get("type")
             if tipo == "ai-title" and item.get("aiTitle"):
                 titulo = item["aiTitle"]

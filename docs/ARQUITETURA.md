@@ -33,7 +33,13 @@ O Jarvis é um assistente por voz em português. Ele roda no próprio PC: um ser
 | `iniciar.bat` | Abre o servidor com o Python do `.venv` |
 | `config.toml` | Modelos, vozes, cofre, preços, vocabulário do Whisper |
 | `chaves.env` | Chave do Gemini (fora do git) |
-| `app/servidor.py` | FastAPI e WebSocket. Orquestra tudo: fila de fala, comandos da tela, histórico e modo tela |
+| `app/servidor.py` | FastAPI, WebSocket, pedidos e comandos da tela. A classe `Jarvis` junta os mixins abaixo |
+| `app/ambiente.py` | Configuração, caminhos, registro do dia no cofre e log (`dados/jarvis.log`) |
+| `app/fala.py` | Fila de fala: junta frases, escolhe Gemini ou Kokoro, manda o áudio |
+| `app/tela.py` | Modo tela: liga o `AoVivo` à conversa e passa a transcrição ao Claude depois |
+| `app/anexos.py` | Grava os anexos no cofre e monta a nota para o Claude |
+| `app/rotinas.py` | Tarefas de fundo: conversão de PDFs, resumos, medidores, lista de conversas |
+| `app/tests/` | Testes automáticos (`uv run python -m pytest -q tests`), sem rede e sem tocar no cofre |
 | `app/cerebro.py` | Sessão contínua com o Claude Code: opções, permissões, leitura do streaming, retomada e resumos |
 | `app/gemini.py` | Segunda opinião com troca de modelo e voz em streaming |
 | `app/ao_vivo.py` | Sessão ao vivo do Gemini (Live API), com reconexão por handle |
@@ -49,11 +55,14 @@ O Jarvis é um assistente por voz em português. Ele roda no próprio PC: um ser
 ### 1. Pergunta por voz ao Claude
 
 1. O navegador capta o microfone a 16 kHz, em blocos de 30 ms, por um AudioWorklet.
-2. Um detector por volume, que se adapta ao ruído do ambiente, decide o início e o fim da fala (cerca de 0,9 s de silêncio).
-3. A fala inteira vai como PCM Int16 pelo WebSocket.
+2. Com o microfone ligado, cada bloco vai direto ao servidor (byte inicial 2). O `DetectorDeVoz` (Silero VAD, que vem com o faster-whisper) decide o início e o fim da fala:
+   - começa depois de cerca de 100 ms de voz, ou 190 ms com limiar mais alto se o Jarvis estiver falando, para o eco não interromper;
+   - termina depois de 600 ms de silêncio (`silencio_ms`).
+   O servidor avisa a tela com `ouvindo` (ela pausa o áudio) e `transcrevendo`. Com a tecla Espaço, ou com `detector = "volume"`, a tela grava sozinha e manda a fala inteira (byte inicial 1).
+3. Se o Silero não carregar, a tela volta ao detector por volume antigo, com cerca de 0,9 s de silêncio.
 4. O servidor transcreve com o Whisper na GPU, com filtro de voz e vocabulário próprio. Se for só ruído, responde "vazio" e a tela retoma o áudio pausado.
 5. O texto passa por `perguntar()`: cala a resposta anterior, registra a fala no cofre e verifica se é "pergunte ao Gemini".
-6. No caso normal, o texto ganha prefixos de contexto (consultas ao Gemini, nota do projeto) e vai ao `Cerebro`.
+6. No caso normal, o texto ganha prefixos de contexto e vai ao `Cerebro`: consultas ao Gemini, conversa do modo tela, nota do projeto e anexos.
 7. O Claude responde em streaming. Cada pedaço de texto passa pelo `DivisorDeFrases` e entra na fila de fala com o número da geração.
 8. `executar_fala` junta as frases que já chegaram (até 400 caracteres) e pede a voz ao Gemini. Se a voz falhar, entram o Kokoro e um descanso de 2 a 15 minutos para a nuvem.
 9. O áudio vai à tela com o cabeçalho `<geracao, taxa>`. A tela descarta o áudio de gerações antigas, e é isso que faz a interrupção ser imediata.
@@ -70,16 +79,19 @@ O modo é `auto`, com `PEDIR_APROVACAO`, que sempre pergunta para excluir, envia
 
 O Claude Code grava cada sessão em `~/.claude/projects/<cofre>/<uuid>.jsonl`. O `historico.py` lê esses arquivos, ignorando subagentes, metadados e ferramentas, e monta título e mensagens.
 
-- Resumos: uma tarefa em segundo plano gera um por minuto com o Haiku, numa chamada isolada que não grava sessão. Ficam em cache pelo tamanho do arquivo.
+- Resumos: gerados com o Haiku, numa chamada isolada que não grava sessão, só quando o mouse passa por uma conversa sem resumo atual (`resumos = "sempre"` resume todas, uma por minuto). Ficam em cache pelo tamanho do arquivo.
 - Abrir uma conversa: chama `cerebro.trocar(id)`, que reinicia o cliente com `resume`.
 - Projetos: cada um tem a nota `projetos/<Nome>.md` no cofre. A primeira fala de cada conversa do projeto manda o Claude ler essa nota.
 
 ### 5. Modo tela
 
 1. A tela pede `getDisplayMedia`, desenha um quadro por segundo num canvas (até 1280 px) e manda em JPEG, em base64.
-2. Enquanto o modo está ativo, o detector de voz local é desligado e todo bloco do microfone vai direto. O servidor repassa sem criar tarefa, para manter a ordem.
-3. `AoVivo` mantém uma sessão `gemini-live-1` com voz Charon, transcrição de entrada e saída, janela deslizante e retomada por handle quando chega um `go_away`.
-4. O áudio de resposta (24 kHz) usa o mesmo canal de áudio. Quando o usuário interrompe, chega `interrupted` e a tela é calada.
+2. Enquanto o modo está ativo, todo bloco do microfone vai direto ao Gemini. O servidor repassa sem criar tarefa, para manter a ordem. Enquanto o Gemini fala, a tela troca por silêncio o que não for voz firme, contra o eco.
+3. Quadros iguais ao anterior (comparados por uma miniatura de 48 por 27 em tons de cinza) não são mandados; a tela é reenviada no máximo a cada 20 s, mesmo parada.
+4. `AoVivo` mantém uma sessão `gemini-live-1` com voz Charon, transcrição de entrada e saída, janela deslizante e retomada por handle quando chega um `go_away`.
+5. O áudio de resposta (24 kHz) usa o mesmo canal de áudio. Quando o usuário interrompe, chega `interrupted` e a tela é calada.
+6. O custo de cada turno é calculado por tipo de token (texto, áudio, imagem e raciocínio), com os preços de `[tela].precos`.
+7. A transcrição da conversa, até 6 mil caracteres, vai ao Claude como nota na fala seguinte.
 
 ### 6. Materiais de estudo
 
@@ -100,12 +112,12 @@ O Claude Code grava cada sessão em `~/.claude/projects/<cofre>/<uuid>.jsonl`. O
 ## Protocolo do WebSocket
 
 **Da tela para o servidor:**
-- Binário: fala completa (modo normal) ou bloco de 30 ms (modo tela).
-- JSON `tipo`: `texto`, `parar`, `nova`, `abrir`, `fixar`, `novo_projeto`, `mover`, `permissao`, `saldo`, `tela_inicio`, `tela_fim`, `quadro`.
+- Binário: 1º byte 1 = fala completa (Espaço ou detector por volume); 2 = bloco de 30 ms em fluxo (Silero ou modo tela).
+- JSON `tipo`: `texto`, `parar`, `nova`, `abrir`, `fixar`, `novo_projeto`, `mover`, `permissao`, `saldo`, `tela_inicio`, `tela_fim`, `quadro`, `resumir`, `escuta_parada`.
 
 **Do servidor para a tela:**
 - Binário: `<u32 geração><u32 taxa><PCM Int16>`.
-- JSON `tipo`: `pronto`, `voce`, `texto`, `fim_bloco`, `fim`, `fim_fala`, `calar`, `vazio`, `ferramenta`, `gemini`, `permissao`, `permissao_fim`, `erro`, `nota`, `consumo`, `historico`, `conversa`, `tela_fim`.
+- JSON `tipo`: `pronto`, `voce`, `texto`, `fim_bloco`, `fim`, `fim_fala`, `calar`, `vazio`, `ferramenta`, `gemini`, `permissao`, `permissao_fim`, `erro`, `nota`, `consumo`, `historico`, `conversa`, `tela_fim`, `escuta`, `ouvindo`, `transcrevendo`.
 
 ## Segurança e privacidade
 
