@@ -1,0 +1,83 @@
+# Configuração do Jarvis. Reinicie o Jarvis depois de alterar.
+
+porta = 8765
+cofre = "C:/Users/Juliano Cesar/Documents/Cofre_Pessoal"   # cofre do Obsidian usado como memória
+
+[claude]
+modelo = ""            # vazio = modelo padrão do seu Claude Code (ex.: "sonnet", "opus", "haiku")
+esforco = "low"        # low | medium | high. Mais esforço = respostas melhores e mais lentas
+retomar_horas = 12     # retoma a última conversa se ela foi usada há menos de N horas
+
+[gemini]
+modelo = "gemini-4-hydrogen"        # tem nível gratuito
+reserva = "gemini-3.5-flash-lite"   # usado quando o principal está lotado
+raciocinio = "low"                  # low | medium | high
+
+[fala]
+motor = "gemini"       # "gemini" (nuvem: o texto falado vai para o Google) ou "kokoro" (local)
+voz_gemini = "Charon"  # outras: Kore, Puck, Zephyr, Fenrir, Leda, Orus, Aoede...
+modelo_gemini = "gemini-3.8-flash-lite-tts"  # o flash-tts tem só 100 pedidos por dia no nível 1
+# Kokoro: voz principal se motor = "kokoro"; senão, reserva para quando o Gemini falhar
+voz_kokoro = "pm_alex" # pm_alex, pm_santa (masculinas) ou pf_dora (feminina)
+velocidade_kokoro = 1.1
+
+[tela]
+# Modo tela: o Gemini ao vivo vê a tela compartilhada (um quadro por segundo) e ouve o microfone.
+modelo = "gemini-live-1"
+voz = "Charon"
+
+[consumo]
+# Moeda do seu saldo no Google AI Studio: "BRL" ou "USD". Ao informar o saldo na tela, você também escolhe.
+moeda = "BRL"
+# Reais por dólar para converter os custos. 0 = cotação do dia do Banco Central (PTAX).
+cotacao_dolar = 0
+
+# Preços do Gemini, em dólares por 1 milhão de tokens (nível pago). A saída inclui o raciocínio.
+# Confira em https://aistudio.google.com/docs/pricing e acrescente um bloco se mudar o modelo.
+[[consumo.precos]]
+modelo = "gemini-3.8-flash-tts"
+desde = 2026-01-01
+entrada = 0.50
+saida = 9.00
+
+[[consumo.precos]]
+modelo = "gemini-3.8-flash-tts"
+desde = 2027-01-01
+entrada = 1.00
+saida = 18.00
+
+[[consumo.precos]]
+modelo = "gemini-3.8-flash-lite-tts"
+desde = 2026-01-01
+entrada = 0.50
+saida = 6.00
+
+[[consumo.precos]]
+modelo = "gemini-3.8-flash-lite-tts"
+desde = 2027-01-01
+entrada = 1.00
+saida = 12.00
+
+[[consumo.precos]]
+modelo = "gemini-4-hydrogen"
+desde = 2026-01-01
+entrada = 1.50
+saida = 7.50
+
+[[consumo.precos]]
+modelo = "gemini-3.5-flash-lite"
+desde = 2026-01-01
+entrada = 0.30
+saida = 2.50
+
+[escuta]
+modelo = "modelos/whisper-large-v3-turbo"
+# Palavras que o Whisper deve reconhecer com mais facilidade
+vocabulario = "Jarvis, Claude, Gemini, Obsidian, Databricks, Polars, Python"
+
+# Modo tela. A entrada mistura vídeo (1,00), áudio (3,00) e texto (0,75): 1,50 é uma média estimada.
+[[consumo.precos]]
+modelo = "gemini-live-1"
+desde = 2026-01-01
+entrada = 1.50
+saida = 12.00

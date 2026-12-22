@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis</title>
+<link rel="stylesheet" href="estilo.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="marca">
+    <button id="abrir-historico" type="button" class="pequeno" aria-controls="historico" aria-expanded="false">Conversas</button>
+    <span class="ponto" aria-hidden="true"></span>
+    <h1>Jarvis</h1>
+    <span class="subtitulo">assistente por voz</span>
+    <span id="projeto-atual" hidden></span>
+  </div>
+  <button id="nova" type="button">Nova conversa</button>
+</header>
+<main>
+  <nav id="historico" aria-label="Conversas">
+    <section>
+      <div class="cabeca-secao">
+        <h2>Projetos</h2>
+        <button id="novo-projeto" type="button" class="pequeno" aria-expanded="false" aria-controls="form-projeto">Novo projeto</button>
+      </div>
+      <form id="form-projeto" hidden>
+        <input id="nome-projeto" type="text" maxlength="60" placeholder="Ex.: Inferência Bayesiana" aria-label="Nome do projeto" required>
+        <button type="submit" class="pequeno principal">Criar</button>
+      </form>
+      <div id="lista-projetos"></div>
+      <p id="projetos-vazio" class="suave">Agrupe conversas sobre um mesmo assunto, como uma matéria.</p>
+    </section>
+    <section id="bloco-fixadas" hidden>
+      <h2>Fixadas</h2>
+      <ul id="lista-fixadas"></ul>
+    </section>
+    <section>
+      <h2>Recentes</h2>
+      <ul id="lista-recentes"></ul>
+      <p id="historico-vazio" class="suave">As conversas aparecem aqui depois da primeira resposta.</p>
+    </section>
+  </nav>
+  <div id="resumo-flutuante" role="tooltip" hidden>
+    <strong id="resumo-titulo"></strong>
+    <p id="resumo-texto"></p>
+    <p id="resumo-data" class="suave"></p>
+  </div>
+  <section class="palco" aria-label="Voz">
+    <div class="centro">
+      <canvas id="esfera" aria-hidden="true"></canvas>
+      <p id="estado" role="status">Clique em Começar para liberar o microfone.</p>
+      <div class="controles">
+        <button id="microfone" type="button" class="principal">Começar</button>
+        <button id="parar" type="button" hidden>Parar</button>
+        <button id="tela" type="button" aria-pressed="false" title="O Gemini ao vivo vê a tela e conversa com você">Compartilhar tela</button>
+      </div>
+      <p class="dica">Fale e faça uma pausa para enviar. Com o microfone desligado, segure <kbd>Espaço</kbd> para falar. <kbd>Esc</kbd> interrompe.</p>
+    </div>
+    <div class="medidores">
+      <section class="medidor" aria-labelledby="titulo-claude">
+        <h2 id="titulo-claude">Claude <span>limite do plano</span></h2>
+        <div id="claude-janelas"><p class="suave">Aparece depois da primeira resposta.</p></div>
+        <p id="claude-tokens" class="suave"></p>
+      </section>
+      <section class="medidor" aria-labelledby="titulo-gemini">
+        <h2 id="titulo-gemini">Gemini <span>saldo da API</span></h2>
+        <p class="saldo"><strong id="gemini-saldo">Saldo não informado</strong>
+          <button id="informar" type="button" class="pequeno">Informar saldo</button></p>
+        <form id="form-saldo" hidden>
+          <input id="valor-saldo" type="text" inputmode="decimal" placeholder="Ex.: 25,00" aria-label="Saldo que aparece no AI Studio" required>
+          <select id="moeda-saldo" aria-label="Moeda"><option value="BRL">R$</option><option value="USD">US$</option></select>
+          <button type="submit" class="pequeno principal">Salvar</button>
+        </form>
+        <p id="gemini-detalhe" class="suave"></p>
+        <p id="gemini-uso" class="suave"></p>
+        <a href="https://aistudio.google.com/billing" target="_blank" rel="noopener noreferrer">Ver o saldo real no AI Studio</a>
+      </section>
+    </div>
+  </section>
+  <section class="conversa" aria-label="Conversa">
+    <div id="mensagens" aria-live="polite"></div>
+    <div id="vazio">
+      <p class="titulo-vazio">Fale ou escreva para começar</p>
+      <p class="suave">Alguns exemplos:</p>
+      <div class="sugestoes">
+        <button type="button">Me explique o que é um intervalo de confiança</button>
+        <button type="button">O que eu anotei recentemente no cofre?</button>
+        <button type="button">Pergunte ao Gemini se vale a pena aprender Rust</button>
+      </div>
+    </div>
+    <div id="permissoes"></div>
+    <form id="formulario">
+      <input id="texto" type="text" autocomplete="off" placeholder="Escreva aqui, ou fale" aria-label="Mensagem">
+      <button type="submit" class="principal">Enviar</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

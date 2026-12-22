@@ -1,0 +1,395 @@
+{
+ "nodes": [
+  {
+   "id": "g1",
+   "type": "group",
+   "x": -40,
+   "y": -60,
+   "width": 380,
+   "height": 1000,
+   "label": "Navegador (app/web)",
+   "color": "5"
+  },
+  {
+   "id": "g2",
+   "type": "group",
+   "x": 420,
+   "y": -60,
+   "width": 820,
+   "height": 1000,
+   "label": "Servidor local (app/servidor.py)",
+   "color": "4"
+  },
+  {
+   "id": "g3",
+   "type": "group",
+   "x": 1320,
+   "y": -60,
+   "width": 420,
+   "height": 1000,
+   "label": "Motores",
+   "color": "6"
+  },
+  {
+   "id": "g4",
+   "type": "group",
+   "x": 1820,
+   "y": -60,
+   "width": 380,
+   "height": 1000,
+   "label": "Memória e dados",
+   "color": "3"
+  },
+  {
+   "id": "mic",
+   "type": "text",
+   "x": 0,
+   "y": 0,
+   "width": 300,
+   "height": 130,
+   "text": "## Microfone\nAudioWorklet 16 kHz, blocos de 30 ms\nDetector de voz por volume (adapta ao ruído)"
+  },
+  {
+   "id": "telacap",
+   "type": "text",
+   "x": 0,
+   "y": 200,
+   "width": 300,
+   "height": 130,
+   "text": "## Compartilhar tela\ngetDisplayMedia\n1 quadro JPEG por segundo (até 1280 px)"
+  },
+  {
+   "id": "ui",
+   "type": "text",
+   "x": 0,
+   "y": 400,
+   "width": 300,
+   "height": 150,
+   "text": "## Interface\nConversa, cartões de aprovação, barra de conversas e projetos, medidores"
+  },
+  {
+   "id": "play",
+   "type": "text",
+   "x": 0,
+   "y": 620,
+   "width": 300,
+   "height": 150,
+   "text": "## Reprodução\nAudioContext; descarta áudio de geração antiga (interrupção instantânea)"
+  },
+  {
+   "id": "ws",
+   "type": "text",
+   "x": 460,
+   "y": 0,
+   "width": 320,
+   "height": 150,
+   "text": "## WebSocket /ws\nSó 127.0.0.1, confere Host e Origin\nBinário = áudio; JSON = comandos"
+  },
+  {
+   "id": "escuta",
+   "type": "text",
+   "x": 460,
+   "y": 220,
+   "width": 320,
+   "height": 130,
+   "text": "## Escuta (voz.py)\nWhisper large v3 turbo na GPU\nVAD + vocabulário"
+  },
+  {
+   "id": "perg",
+   "type": "text",
+   "x": 460,
+   "y": 420,
+   "width": 320,
+   "height": 170,
+   "text": "## perguntar()\nCala a anterior, registra no cofre\nDesvia \"pergunte ao Gemini\"\nPrefixa nota do projeto e consultas"
+  },
+  {
+   "id": "fila",
+   "type": "text",
+   "x": 860,
+   "y": 420,
+   "width": 340,
+   "height": 150,
+   "text": "## Fila de fala\nDivisorDeFrases → frases com número de geração\nJunta até 400 caracteres"
+  },
+  {
+   "id": "vozsel",
+   "type": "text",
+   "x": 860,
+   "y": 620,
+   "width": 340,
+   "height": 150,
+   "text": "## Escolha da voz\nGemini TTS em streaming; se falhar, Kokoro local e descanso de 2 a 15 min"
+  },
+  {
+   "id": "cer",
+   "type": "text",
+   "x": 860,
+   "y": 0,
+   "width": 340,
+   "height": 170,
+   "text": "## Cérebro (cerebro.py)\nClaudeSDKClient contínuo, modo auto\nPEDIR_APROVACAO → cartão na tela\nRetoma sessão; resumos com Haiku"
+  },
+  {
+   "id": "aov",
+   "type": "text",
+   "x": 860,
+   "y": 220,
+   "width": 340,
+   "height": 150,
+   "text": "## Modo tela (ao_vivo.py)\nSessão Live com janela deslizante\nReconecta por handle no go_away"
+  },
+  {
+   "id": "hist",
+   "type": "text",
+   "x": 460,
+   "y": 700,
+   "width": 320,
+   "height": 170,
+   "text": "## historico.py e consumo.py\nLista de conversas, fixar, projetos, resumos\nTokens, custos, PTAX e saldo"
+  },
+  {
+   "id": "claude",
+   "type": "text",
+   "x": 1360,
+   "y": 0,
+   "width": 340,
+   "height": 170,
+   "text": "## Claude Code\nAnthropic, limite do plano\nFerramentas: arquivos, terminal, web, Gmail, Agenda, Drive, Notion",
+   "color": "6"
+  },
+  {
+   "id": "live",
+   "type": "text",
+   "x": 1360,
+   "y": 220,
+   "width": 340,
+   "height": 130,
+   "text": "## gemini-live-1\nVê a tela, ouve o microfone, fala a 24 kHz"
+  },
+  {
+   "id": "tts",
+   "type": "text",
+   "x": 1360,
+   "y": 420,
+   "width": 340,
+   "height": 130,
+   "text": "## Gemini TTS\ngemini-3.8-flash-lite-tts, voz Charon"
+  },
+  {
+   "id": "opin",
+   "type": "text",
+   "x": 1360,
+   "y": 600,
+   "width": 340,
+   "height": 130,
+   "text": "## Gemini (segunda opinião)\ngemini-4-hydrogen, reserva gemini-3.5-flash-lite"
+  },
+  {
+   "id": "kok",
+   "type": "text",
+   "x": 1360,
+   "y": 780,
+   "width": 340,
+   "height": 110,
+   "text": "## Kokoro (local)\nVoz reserva na GPU"
+  },
+  {
+   "id": "cofre",
+   "type": "text",
+   "x": 1860,
+   "y": 0,
+   "width": 300,
+   "height": 170,
+   "text": "## Cofre do Obsidian\nCLAUDE.md, perfil.md, notas/, projetos/, conversas/ (registro diário)"
+  },
+  {
+   "id": "sess",
+   "type": "text",
+   "x": 1860,
+   "y": 240,
+   "width": 300,
+   "height": 120,
+   "text": "## Sessões do Claude Code\n~/.claude/projects/…/<uuid>.jsonl"
+  },
+  {
+   "id": "dados",
+   "type": "text",
+   "x": 1860,
+   "y": 420,
+   "width": 300,
+   "height": 120,
+   "text": "## dados/\nsessao.json, consumo.json, historico.json"
+  }
+ ],
+ "edges": [
+  {
+   "id": "mic-ws",
+   "fromNode": "mic",
+   "fromSide": "right",
+   "toNode": "ws",
+   "toSide": "left",
+   "label": "fala completa (PCM)"
+  },
+  {
+   "id": "telacap-ws",
+   "fromNode": "telacap",
+   "fromSide": "right",
+   "toNode": "ws",
+   "toSide": "left",
+   "label": "quadros + microfone contínuo"
+  },
+  {
+   "id": "ws-escuta",
+   "fromNode": "ws",
+   "fromSide": "bottom",
+   "toNode": "escuta",
+   "toSide": "top",
+   "label": "modo normal"
+  },
+  {
+   "id": "escuta-perg",
+   "fromNode": "escuta",
+   "fromSide": "bottom",
+   "toNode": "perg",
+   "toSide": "top",
+   "label": "texto"
+  },
+  {
+   "id": "perg-cer",
+   "fromNode": "perg",
+   "fromSide": "right",
+   "toNode": "cer",
+   "toSide": "left",
+   "label": "Claude"
+  },
+  {
+   "id": "perg-opin",
+   "fromNode": "perg",
+   "fromSide": "right",
+   "toNode": "opin",
+   "toSide": "left",
+   "label": "pergunte ao Gemini"
+  },
+  {
+   "id": "ws-aov",
+   "fromNode": "ws",
+   "fromSide": "right",
+   "toNode": "aov",
+   "toSide": "left",
+   "label": "modo tela"
+  },
+  {
+   "id": "cer-claude",
+   "fromNode": "cer",
+   "fromSide": "right",
+   "toNode": "claude",
+   "toSide": "left",
+   "label": ""
+  },
+  {
+   "id": "aov-live",
+   "fromNode": "aov",
+   "fromSide": "right",
+   "toNode": "live",
+   "toSide": "left",
+   "label": "áudio + JPEG"
+  },
+  {
+   "id": "cer-fila",
+   "fromNode": "cer",
+   "fromSide": "bottom",
+   "toNode": "fila",
+   "toSide": "top",
+   "label": "texto em streaming"
+  },
+  {
+   "id": "fila-vozsel",
+   "fromNode": "fila",
+   "fromSide": "bottom",
+   "toNode": "vozsel",
+   "toSide": "top",
+   "label": ""
+  },
+  {
+   "id": "vozsel-tts",
+   "fromNode": "vozsel",
+   "fromSide": "right",
+   "toNode": "tts",
+   "toSide": "left",
+   "label": ""
+  },
+  {
+   "id": "vozsel-kok",
+   "fromNode": "vozsel",
+   "fromSide": "right",
+   "toNode": "kok",
+   "toSide": "left",
+   "label": "reserva"
+  },
+  {
+   "id": "vozsel-play",
+   "fromNode": "vozsel",
+   "fromSide": "left",
+   "toNode": "play",
+   "toSide": "right",
+   "label": "áudio com geração"
+  },
+  {
+   "id": "live-play",
+   "fromNode": "live",
+   "fromSide": "bottom",
+   "toNode": "play",
+   "toSide": "right",
+   "label": "áudio 24 kHz"
+  },
+  {
+   "id": "claude-cofre",
+   "fromNode": "claude",
+   "fromSide": "right",
+   "toNode": "cofre",
+   "toSide": "left",
+   "label": "lê e escreve"
+  },
+  {
+   "id": "claude-sess",
+   "fromNode": "claude",
+   "fromSide": "right",
+   "toNode": "sess",
+   "toSide": "left",
+   "label": "grava"
+  },
+  {
+   "id": "hist-sess",
+   "fromNode": "hist",
+   "fromSide": "right",
+   "toNode": "sess",
+   "toSide": "left",
+   "label": "lê"
+  },
+  {
+   "id": "hist-dados",
+   "fromNode": "hist",
+   "fromSide": "right",
+   "toNode": "dados",
+   "toSide": "left",
+   "label": "guarda"
+  },
+  {
+   "id": "perg-cofre",
+   "fromNode": "perg",
+   "fromSide": "right",
+   "toNode": "cofre",
+   "toSide": "left",
+   "label": "registro do dia"
+  },
+  {
+   "id": "ws-ui",
+   "fromNode": "ws",
+   "fromSide": "left",
+   "toNode": "ui",
+   "toSide": "right",
+   "label": "eventos JSON"
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+[project]
+name = "jarvis"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "claude-agent-sdk>=0.2.200",
+    "fastapi>=0.168.4",
+    "faster-whisper>=1.2.1",
+    "google-genai>=3.12.0",
+    "kokoro-onnx>=0.6.1",
+    "numpy>=2.5.5",
+    "nvidia-cublas-cu12>=12.9.2.10",
+    "nvidia-cuda-runtime-cu12>=12.9.79",
+    "nvidia-cudnn-cu12>=9,<10",
+    "nvidia-cufft-cu12>=11,<12",
+    "onnxruntime-gpu==1.26.0",
+    "soundfile>=0.14.0",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[tool.uv]
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+required-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+# A versão de GPU substitui o onnxruntime comum. A 1.26 é a última com CUDA 12, a mesma do Whisper.
+override-dependencies = ["onnxruntime ; sys_platform == 'never'"]

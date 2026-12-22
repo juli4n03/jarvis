@@ -1,0 +1,8 @@
+chaves.env
+.venv/
+__pycache__/
+modelos/
+dados/
+referencias/
+*.pyc
+*.log
