@@ -57,6 +57,7 @@ class Jarvis(FalaMixin, TelaMixin, AnexosMixin, RotinasMixin):
         self.projeto_avisado: dict[str, str] = {}  # conversa -> projeto já contado ao Claude
         self.ao_vivo: ao_vivo.AoVivo | None = None  # modo tela: Gemini ao vivo vendo a tela
         self.tarefa_ao_vivo: asyncio.Task | None = None
+        self.pedidos_resumo: set[str] = set()  # conversas que o mouse apontou, sem resumo atual
         self.falas_tela: list[tuple[str, str]] = []  # do modo tela, ainda não contadas ao Claude
 
     # ---------- envio ----------
@@ -223,6 +224,8 @@ class Jarvis(FalaMixin, TelaMixin, AnexosMixin, RotinasMixin):
                 except ValueError:
                     await self.enviar({"tipo": "erro", "texto": "Não consegui mover essa conversa."})
                 await self.enviar_historico()
+            case "resumir" if historico.arquivo_da(str(dados.get("id", ""))):
+                self.pedidos_resumo.add(str(dados["id"]))
             case "abrir":
                 await self.abrir_conversa(str(dados.get("id", "")))
             case "fixar":

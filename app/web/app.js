@@ -9,6 +9,7 @@ let espacoPressionado = false;
 let falandoUsuario = false, ocupado = false, transcrevendo = false;
 let geracao = 0, nivel = 0;
 let ferramenta = "";
+const resumosPedidos = new Set();  // conversas cujo resumo já foi pedido ao servidor
 
 function atualizar() {
   let texto, modo = "";
@@ -308,6 +309,7 @@ let projetos = [], projetoNova = null;
 const abertos = new Set();
 
 function mostrarHistorico(m) {
+  resumosPedidos.clear();  // a lista mudou: pode valer pedir de novo
   conversas = m.conversas;
   conversaAtual = m.atual;
   projetos = m.projetos ?? [];
@@ -353,6 +355,10 @@ function mostrarConversa(m) {
 }
 
 function mostrarResumo(c, alvo) {
+  if (c.mensagens >= 2 && !c.resumo_atual && !resumosPedidos.has(c.id)) {
+    resumosPedidos.add(c.id);
+    enviar({ tipo: "resumir", id: c.id });
+  }
   $("resumo-titulo").textContent = c.titulo;
   $("resumo-texto").textContent = c.resumo || (c.mensagens < 2 ? c.previa : `Resumo sendo preparado. Começou com: ${c.previa}`);
   $("resumo-data").textContent = `${c.mensagens} ${c.mensagens === 1 ? "mensagem" : "mensagens"} · ${quandoFoi(c.atualizada)}`;

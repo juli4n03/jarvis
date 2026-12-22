@@ -136,7 +136,7 @@ def _resumo_da_lista(id_: str, arquivo: Path) -> dict | None:
         "atualizada": datetime.fromtimestamp(estado.st_mtime).isoformat(timespec="seconds"),
         "mensagens": cache["mensagens"], "fixada": bool(sessao.get("fixada")),
         "projeto": sessao.get("projeto") if sessao.get("projeto") in _carregar()["projetos"] else None,
-        "resumo": resumo, "previa": cache["previa"],
+        "resumo": resumo, "resumo_atual": sessao.get("resumo_tam") == estado.st_size, "previa": cache["previa"],
     }
 
 
@@ -241,9 +241,15 @@ def dados_do_projeto(pid: str | None) -> dict | None:
 
 # ---------- resumos ----------
 
-def pendente_de_resumo(atual: str | None, agora: float, folga: float = 120) -> tuple[str, Path] | None:
-    """A conversa mais recente cujo resumo está velho. A atual espera a conversa parar um pouco."""
+def pendente_de_resumo(atual: str | None, agora: float, folga: float = 120,
+                       pedidos: set[str] | None = None) -> tuple[str, Path] | None:
+    """A conversa mais recente cujo resumo está velho. A atual espera a conversa parar um pouco.
+
+    Com `pedidos`, só considera essas conversas (as que o usuário apontou com o mouse).
+    """
     for item in lista():
+        if pedidos is not None and item["id"] not in pedidos:
+            continue
         arquivo = arquivo_da(item["id"])
         if not arquivo or item["mensagens"] < 2:
             continue

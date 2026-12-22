@@ -61,13 +61,25 @@ class RotinasMixin:
         await self.enviar_historico()
 
     async def resumir_conversas(self) -> None:
-        """Um resumo por vez, em segundo plano, para o texto que aparece ao passar o mouse."""
+        """Um resumo por vez, em segundo plano, para o texto que aparece ao passar o mouse.
+
+        Por padrão, só resume a conversa que o mouse apontou ("ao_passar_o_mouse"), para poupar o limite
+        do plano. Com resumos = "sempre" no config.toml, resume todas, uma por minuto.
+        """
+        sempre = CONFIG["claude"].get("resumos", "ao_passar_o_mouse") == "sempre"
         await asyncio.sleep(20)  # deixa o Jarvis terminar de abrir
         while True:
             try:
-                pendente = await asyncio.to_thread(historico.pendente_de_resumo, self.cerebro.sessao, time.time())
+                pedidos = None if sempre else set(self.pedidos_resumo)
+                pendente = None
+                if pedidos is None or pedidos:
+                    pendente = await asyncio.to_thread(
+                        historico.pendente_de_resumo, self.cerebro.sessao, time.time(), 120, pedidos)
+                if pedidos and not pendente:
+                    self.pedidos_resumo -= pedidos  # os pedidos restantes já estão em dia
                 if pendente:
                     id_, arquivo = pendente
+                    self.pedidos_resumo.discard(id_)
                     tamanho = arquivo.stat().st_size
                     texto = await asyncio.to_thread(historico.transcricao, arquivo)
                     resumo = await asyncio.wait_for(self.cerebro.resumir(texto), 120)
@@ -78,7 +90,7 @@ class RotinasMixin:
             except Exception as erro:
                 log.info(f"Resumo do histórico: {type(erro).__name__}: {erro}")
                 await asyncio.sleep(600)  # sem insistir quando o Claude está fora ou no limite
-            await asyncio.sleep(60)
+            await asyncio.sleep(60 if sempre else 2)
 
     async def acompanhar_consumo(self) -> None:
         """Atualiza os medidores da tela quando algo muda, e a cada minuto (horários de renovação)."""

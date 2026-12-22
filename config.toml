@@ -7,6 +7,7 @@ cofre = "C:/Users/Juliano Cesar/Documents/Cofre_Pessoal"   # cofre do Obsidian u
 modelo = ""            # vazio = modelo padrão do seu Claude Code (ex.: "sonnet", "opus", "haiku")
 esforco = "low"        # low | medium | high. Mais esforço = respostas melhores e mais lentas
 retomar_horas = 12     # retoma a última conversa se ela foi usada há menos de N horas
+resumos = "ao_passar_o_mouse"  # ou "sempre": resume todas em segundo plano (gasta mais do limite)
 
 [gemini]
 modelo = "gemini-4-hydrogen"        # tem nível gratuito
