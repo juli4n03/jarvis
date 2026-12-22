@@ -76,4 +76,6 @@ class FalaMixin:
 
     async def enviar_audio(self, geracao: int, taxa: int, pcm: bytes) -> None:
         if geracao == self.geracao:
+            agora = time.monotonic()
+            self.audio_ate = max(agora, self.audio_ate) + len(pcm) / 2 / taxa
             await self.enviar(struct.pack("<II", geracao, taxa) + pcm)

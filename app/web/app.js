@@ -7,6 +7,8 @@ let ws, conectado = false, pronto = false;
 let maosLivres = false;      // microfone sempre ouvindo
 let espacoPressionado = false;
 let falandoUsuario = false, ocupado = false, transcrevendo = false;
+let detectorServidor = false;  // o servidor detecta a fala (Silero); a tela só manda o microfone
+let gravandoLocal = false;     // gravação decidida aqui (tecla Espaço ou detector por volume)
 let geracao = 0, nivel = 0;
 let ferramenta = "";
 const resumosPedidos = new Set();  // conversas cujo resumo já foi pedido ao servidor
@@ -72,6 +74,13 @@ function pedirPermissao(m) {
 function enviar(dados) {
   if (ws?.readyState === WebSocket.OPEN) ws.send(dados instanceof ArrayBuffer ? dados : JSON.stringify(dados));
 }
+// Áudio para o servidor: 1º byte 1 = fala inteira, 2 = bloco do microfone em fluxo.
+function enviarAudio(tipo, pcm) {
+  const pacote = new Uint8Array(1 + pcm.byteLength);
+  pacote[0] = tipo;
+  pacote.set(new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength), 1);
+  enviar(pacote.buffer);
+}
 
 function conectar() {
   ws = new WebSocket(`ws://${location.host}/ws`);
@@ -96,6 +105,9 @@ function conectar() {
 function receber(m) {
   switch (m.tipo) {
     case "pronto": pronto = true; break;
+    case "escuta": detectorServidor = m.detector === "silero"; break;
+    case "ouvindo": if (!gravandoLocal) { falandoUsuario = true; pausar(); } break;
+    case "transcrevendo": if (!gravandoLocal) { falandoUsuario = false; transcrevendo = true; } break;
     case "calar": geracao = m.geracao; bolha = null; ferramenta = ""; ocupado = false; calar(); break;
     case "voce": {
       transcrevendo = false; ocupado = true;
@@ -463,11 +475,17 @@ function analisar(bloco) {
     const passa = !fontes.size || rms > Math.max(0.03, ruido * 5);
     if (passa) for (let i = 0; i < bloco.length; i++) pcm[i] = Math.max(-1, Math.min(1, bloco[i])) * 32767;
     else if (rms < 0.012) ruido = ruido * 0.97 + rms * 0.03;
-    enviar(pcm.buffer);
+    enviarAudio(2, pcm);
+    return;
+  }
+  if (detectorServidor && maosLivres && !gravandoLocal && !espacoPressionado) {
+    const pcm = new Int16Array(bloco.length);
+    for (let i = 0; i < bloco.length; i++) pcm[i] = Math.max(-1, Math.min(1, bloco[i])) * 32767;
+    enviarAudio(2, pcm);
     return;
   }
 
-  if (falandoUsuario) {
+  if (gravandoLocal) {
     gravacao.push(bloco);
     silencio = rms > Math.max(0.008, ruido * 2.2) ? 0 : silencio + 1;
     if (gravacao.length >= MAXIMO || (!espacoPressionado && silencio >= FIM)) terminarFala();
@@ -484,7 +502,7 @@ function analisar(bloco) {
   if (altos >= INICIO) comecarFala();
 }
 function comecarFala() {
-  falandoUsuario = true;
+  falandoUsuario = gravandoLocal = true;
   gravacao = anteriores;
   anteriores = [];
   altos = silencio = 0;
@@ -497,9 +515,9 @@ function terminarFala() {
     total[i * 480 + j] = Math.max(-1, Math.min(1, x)) * 32767;
   }));
   gravacao = [];
-  falandoUsuario = false;
+  falandoUsuario = gravandoLocal = false;
   transcrevendo = conectado;
-  enviar(total.buffer);
+  enviarAudio(1, total);
   if (!conectado) retomar();
   atualizar();
 }
@@ -514,7 +532,11 @@ async function alternarMicrofone() {
       ? "O navegador bloqueou o microfone. Libere o acesso no ícone à esquerda do endereço e tente de novo."
       : `Não consegui abrir o microfone: ${erro.message}`);
   }
-  if (!maosLivres && falandoUsuario) terminarFala();
+  if (!maosLivres && gravandoLocal) terminarFala();
+  if (!maosLivres && detectorServidor) {
+    enviar({ tipo: "escuta_parada" });
+    if (falandoUsuario && !gravandoLocal) { falandoUsuario = false; retomar(); }
+  }
   $("microfone").textContent = maosLivres ? "Desligar microfone" : microfone ? "Ligar microfone" : "Começar";
   $("microfone").setAttribute("aria-pressed", maosLivres);
   atualizar();
@@ -535,7 +557,7 @@ async function compartilharTela() {
     if (erro.name !== "NotAllowedError") mensagem("erro", `Não consegui compartilhar a tela: ${erro.message}`);
     return;
   }
-  if (falandoUsuario) { gravacao = []; falandoUsuario = false; }
+  if (falandoUsuario) { gravacao = []; falandoUsuario = gravandoLocal = false; }
   const video = document.createElement("video");
   video.muted = true;
   video.srcObject = fluxo;
@@ -704,7 +726,7 @@ addEventListener("keydown", async (e) => {
 addEventListener("keyup", (e) => {
   if (e.code !== "Space" || !espacoPressionado) return;
   espacoPressionado = false;
-  if (falandoUsuario) terminarFala();
+  if (gravandoLocal) terminarFala();
 });
 addEventListener("blur", () => { espacoPressionado = false; });
 

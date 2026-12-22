@@ -17,6 +17,8 @@ class TelaMixin:
             return
         await self.calar()
         await self.cerebro.interromper()
+        if self.detector:
+            self.detector.reiniciar()
         self.ao_vivo = ao_vivo.AoVivo(CONFIG.get("tela", {}), self.evento_tela)
         self.tarefa_ao_vivo = asyncio.create_task(self.rodar_tela(self.ao_vivo))
 

@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import socket
+import time
 import webbrowser
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -35,10 +36,18 @@ ORIGENS = {f"http://{h}" for h in HOSTS}
 class Jarvis(FalaMixin, TelaMixin, AnexosMixin, RotinasMixin):
     def __init__(self):
         from cerebro import Cerebro
-        from voz import DivisorDeFrases, Escuta, Fala
+        from voz import DetectorDeVoz, DivisorDeFrases, Escuta, Fala
 
         log.info("Carregando a voz (leva até um minuto na primeira vez)...")
-        self.escuta = Escuta(**CONFIG["escuta"])
+        opcoes = CONFIG["escuta"]
+        self.escuta = Escuta(opcoes["modelo"], opcoes.get("vocabulario", ""))
+        self.detector = None  # sem ele, a tela decide pelo volume quando você falou
+        if opcoes.get("detector", "silero") == "silero":
+            try:
+                self.detector = DetectorDeVoz(opcoes.get("silencio_ms", 600))
+            except Exception as erro:
+                log.warning(f"Silero VAD indisponível ({erro}); a tela vai detectar a fala pelo volume.")
+        self.audio_ate = 0.0  # quando termina, na tela, o áudio já enviado (para saber se o Jarvis fala)
         self.fala = Fala(CONFIG["fala"]["voz_kokoro"], CONFIG["fala"]["velocidade_kokoro"])
         log.info(f"Whisper na {self.escuta.dispositivo}, Kokoro na {self.fala.dispositivo}.")
         self.cerebro = Cerebro(CONFIG["claude"], COFRE, self.ao_evento)
@@ -57,6 +66,7 @@ class Jarvis(FalaMixin, TelaMixin, AnexosMixin, RotinasMixin):
         self.projeto_avisado: dict[str, str] = {}  # conversa -> projeto já contado ao Claude
         self.ao_vivo: ao_vivo.AoVivo | None = None  # modo tela: Gemini ao vivo vendo a tela
         self.tarefa_ao_vivo: asyncio.Task | None = None
+        self.tarefas: set[asyncio.Task] = set()
         self.pedidos_resumo: set[str] = set()  # conversas que o mouse apontou, sem resumo atual
         self.falas_tela: list[tuple[str, str]] = []  # do modo tela, ainda não contadas ao Claude
 
@@ -105,6 +115,7 @@ class Jarvis(FalaMixin, TelaMixin, AnexosMixin, RotinasMixin):
 
     async def calar(self) -> None:
         self.geracao += 1
+        self.audio_ate = 0.0  # o áudio pendente na tela é descartado
         if self.tarefa_gemini:
             self.tarefa_gemini.cancel()
             self.tarefa_gemini = None
@@ -183,7 +194,26 @@ class Jarvis(FalaMixin, TelaMixin, AnexosMixin, RotinasMixin):
         )
 
     async def ouvir(self, dados: bytes) -> None:
-        audio = np.frombuffer(dados, dtype="<i2").astype(np.float32) / 32768
+        await self.ouvir_audio(np.frombuffer(dados, dtype="<i2").astype(np.float32) / 32768)
+
+    def escutar(self, pcm: bytes) -> None:
+        """Microfone em fluxo contínuo: o Silero decide quando a fala começa e termina."""
+        if not self.detector:
+            return
+        falando = time.monotonic() < self.audio_ate
+        for evento, audio in self.detector.receber(pcm, falando):
+            if evento == "inicio":
+                self.tarefa(self.enviar({"tipo": "ouvindo"}))
+            else:
+                self.tarefa(self.enviar({"tipo": "transcrevendo"}))
+                self.tarefa(self.ouvir_audio(audio))
+
+    def tarefa(self, corotina) -> None:
+        tarefa = asyncio.create_task(corotina)
+        self.tarefas.add(tarefa)
+        tarefa.add_done_callback(self.tarefas.discard)
+
+    async def ouvir_audio(self, audio: np.ndarray) -> None:
         texto = await asyncio.to_thread(self.escuta.transcrever, audio)
         if texto:
             await self.perguntar(texto)
@@ -200,6 +230,8 @@ class Jarvis(FalaMixin, TelaMixin, AnexosMixin, RotinasMixin):
                     return
                 texto = str(dados.get("texto", "")).strip() or "Veja o que eu anexei."
                 await self.perguntar(texto, anexos)
+            case "escuta_parada" if self.detector:
+                self.detector.reiniciar()
             case "parar":
                 await self.calar()
                 await self.cerebro.interromper()
@@ -315,6 +347,7 @@ async def conexao(ws: WebSocket):
             pass
     if jarvis.cerebro.pronto.is_set():
         await jarvis.enviar({"tipo": "pronto"})
+    await jarvis.enviar({"tipo": "escuta", "detector": "silero" if jarvis.detector else "volume"})
     await jarvis.enviar(consumo.resumo())
     await jarvis.enviar_historico()
     tarefas: set[asyncio.Task] = set()
@@ -323,11 +356,16 @@ async def conexao(ws: WebSocket):
             msg = await ws.receive()
             if msg["type"] == "websocket.disconnect":
                 break
-            if msg.get("bytes") and jarvis.ao_vivo:
-                jarvis.ao_vivo.audio(msg["bytes"])  # microfone ao vivo, em ordem, sem tarefa
-                continue
-            if msg.get("bytes"):
-                trabalho = jarvis.ouvir(msg["bytes"])
+            if dados := msg.get("bytes"):
+                # 1º byte: 1 = fala inteira (tecla Espaço ou detector da tela); 2 = microfone em fluxo.
+                tipo, corpo = dados[0], dados[1:]
+                if tipo == 2:  # processado aqui mesmo, em ordem
+                    if jarvis.ao_vivo:
+                        jarvis.ao_vivo.audio(corpo)
+                    else:
+                        jarvis.escutar(corpo)
+                    continue
+                trabalho = jarvis.ouvir(corpo)
             else:
                 trabalho = jarvis.comando(json.loads(msg["text"]))
             # Em paralelo, para que "parar" e as aprovações cheguem durante uma resposta.

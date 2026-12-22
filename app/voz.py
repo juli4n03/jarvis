@@ -136,3 +136,68 @@ class DivisorDeFrases:
     def _limpar(frases: list[str]) -> list[str]:
         limpas = (limpar_para_fala(f) for f in frases)
         return [f for f in limpas if re.search(r"\w", f)]
+
+
+class DetectorDeVoz:
+    """Decide início e fim da fala com o Silero VAD, a partir do microfone em fluxo contínuo (16 kHz).
+
+    O Silero distingue voz de ruído (ventilador, teclado, cliques) muito melhor que o volume, e por isso
+    a pausa que encerra a fala pode ser mais curta. O modelo vem junto com o faster-whisper.
+    """
+
+    JANELA = 512  # amostras por decisão (32 ms), exigido pelo modelo
+    CONTEXTO = 64
+
+    def __init__(self, silencio_ms: int = 600, maximo_s: int = 60):
+        from faster_whisper.utils import get_assets_path
+
+        opcoes = onnxruntime.SessionOptions()
+        opcoes.inter_op_num_threads = opcoes.intra_op_num_threads = 1
+        opcoes.log_severity_level = 4
+        self.sessao = onnxruntime.InferenceSession(
+            str(Path(get_assets_path()) / "silero_vad_v6.onnx"), opcoes, providers=["CPUExecutionProvider"]
+        )
+        self.fim_janelas = max(4, round(silencio_ms / 32))
+        self.maximo = maximo_s * TAXA_ESCUTA
+        self.reiniciar()
+
+    def reiniciar(self) -> None:
+        self.h = np.zeros((1, 1, 128), dtype=np.float32)
+        self.c = np.zeros((1, 1, 128), dtype=np.float32)
+        self.contexto = np.zeros(self.CONTEXTO, dtype=np.float32)
+        self.resto = np.zeros(0, dtype=np.float32)
+        self.antes: list[np.ndarray] = []  # ~320 ms antes do início, para não cortar a primeira sílaba
+        self.fala: list[np.ndarray] = []
+        self.falando = False
+        self.seguidas = self.quietas = 0
+
+    def probabilidade(self, janela: np.ndarray) -> float:
+        entrada = np.concatenate([self.contexto, janela])[None, :]
+        saida, self.h, self.c = self.sessao.run(None, {"input": entrada, "h": self.h, "c": self.c})
+        self.contexto = janela[-self.CONTEXTO:]
+        return float(saida.reshape(-1)[0])
+
+    def receber(self, pcm: bytes, jarvis_falando: bool = False) -> list[tuple[str, np.ndarray | None]]:
+        """Devolve eventos: ("inicio", None) e ("fim", áudio da fala inteira)."""
+        audio = np.concatenate([self.resto, np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768])
+        n = len(audio) // self.JANELA * self.JANELA
+        self.resto = audio[n:]
+        eventos = []
+        # Enquanto o Jarvis fala, exige voz mais clara e mais longa: o eco da caixa de som não interrompe.
+        limiar, exigidas = (0.75, 6) if jarvis_falando else (0.5, 3)
+        for i in range(0, n, self.JANELA):
+            janela = audio[i:i + self.JANELA]
+            p = self.probabilidade(janela)
+            if not self.falando:
+                self.antes = (self.antes + [janela])[-10:]
+                self.seguidas = self.seguidas + 1 if p > limiar else 0
+                if self.seguidas >= exigidas:
+                    self.falando, self.fala, self.antes, self.quietas = True, self.antes, [], 0
+                    eventos.append(("inicio", None))
+                continue
+            self.fala.append(janela)
+            self.quietas = self.quietas + 1 if p < 0.35 else 0
+            if self.quietas >= self.fim_janelas or len(self.fala) * self.JANELA >= self.maximo:
+                eventos.append(("fim", np.concatenate(self.fala)))
+                self.falando, self.fala, self.seguidas = False, [], 0
+        return eventos

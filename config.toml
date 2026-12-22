@@ -77,3 +77,6 @@ saida = 2.50
 modelo = "modelos/whisper-large-v3-turbo"
 # Palavras que o Whisper deve reconhecer com mais facilidade
 vocabulario = "Jarvis, Claude, Gemini, Obsidian, Databricks, Polars, Python"
+# "silero": o servidor detecta a fala com o Silero VAD (distingue voz de ruído). "volume": a tela decide pelo volume.
+detector = "silero"
+silencio_ms = 600      # pausa que encerra a fala no modo silero; aumente se ele cortar você no meio
