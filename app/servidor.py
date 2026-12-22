@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import socket
 import struct
 import time
@@ -33,6 +34,7 @@ historico.configurar(COFRE)
 materiais.configurar(COFRE, RAIZ / "dados" / "materiais.json")
 HOSTS = {f"localhost:{PORTA}", f"127.0.0.1:{PORTA}"}
 ORIGENS = {f"http://{h}" for h in HOSTS}
+LIMITE_ANEXO = 40 * 2**20  # por arquivo; em base64 cabe nos 64 MB do WebSocket
 
 
 class Jarvis:
@@ -185,11 +187,11 @@ class Jarvis:
         self.autor = "Jarvis"
         await self.enviar({"tipo": "calar", "geracao": self.geracao})
 
-    async def perguntar(self, texto: str) -> None:
+    async def perguntar(self, texto: str, anexos: list[str] | None = None) -> None:
         async with self.trava_pergunta:
             await self.calar()
-            await self.enviar({"tipo": "voce", "texto": texto})
-            registrar("Você", texto)
+            await self.enviar({"tipo": "voce", "texto": texto, "anexos": [Path(a).name for a in anexos or []]})
+            registrar("Você", texto + "".join(f" [anexo: [[{a}]]]" for a in anexos or []))
             para_gemini = gemini.extrair_pergunta(texto)
             if para_gemini is not None:
                 await self.cerebro.interromper()
@@ -200,7 +202,7 @@ class Jarvis:
                 return
             self.ultima_pergunta = texto
             try:
-                await self.cerebro.perguntar(self.contar_consultas() + self.contar_projeto() + texto)
+                await self.cerebro.perguntar(self.contar_consultas() + self.contar_projeto() + contar_anexos(anexos) + texto)
             except Exception as erro:
                 await self.enviar({"tipo": "erro", "texto": f"Não consegui falar com o Claude: {erro}"})
                 await self.enviar({"tipo": "fim_fala", "geracao": self.geracao})
@@ -262,8 +264,14 @@ class Jarvis:
 
     async def comando(self, dados: dict) -> None:
         match dados.get("tipo"):
-            case "texto" if str(dados.get("texto", "")).strip():
-                await self.perguntar(dados["texto"].strip())
+            case "texto" if str(dados.get("texto", "")).strip() or dados.get("anexos"):
+                try:
+                    anexos = await asyncio.to_thread(self.guardar_anexos, dados.get("anexos") or [])
+                except ValueError as erro:
+                    await self.enviar({"tipo": "erro", "texto": str(erro)})
+                    return
+                texto = str(dados.get("texto", "")).strip() or "Veja o que eu anexei."
+                await self.perguntar(texto, anexos)
             case "parar":
                 await self.calar()
                 await self.cerebro.interromper()
@@ -363,6 +371,42 @@ class Jarvis:
                 self.resposta = ""
                 await self.enviar({"tipo": "fim"})
 
+    # ---------- anexos ----------
+
+    def guardar_anexos(self, anexos: list) -> list[str]:
+        """Grava os anexos no cofre e devolve os caminhos relativos a ele.
+
+        PDFs de uma conversa de projeto vão para a pasta do projeto, onde viram material de estudo.
+        O resto fica em entrada/anexos/.
+        """
+        if len(anexos) > 10:
+            raise ValueError("Mande no máximo dez anexos por vez.")
+        sessao = self.cerebro.sessao
+        projeto = historico.projeto_da(sessao) if sessao else historico.dados_do_projeto(self.projeto_nova)
+        caminhos = []
+        for anexo in anexos:
+            try:
+                dados = base64.b64decode(str(anexo["dados"]), validate=True)
+            except (KeyError, TypeError, ValueError):
+                raise ValueError("Não consegui ler um dos anexos.") from None
+            if len(dados) > LIMITE_ANEXO:
+                raise ValueError(f"O anexo {anexo.get('nome')} passa de {LIMITE_ANEXO // 2**20} MB.")
+            nome = Path(str(anexo.get("nome") or "anexo")).name
+            base, sufixo = historico._nome_de_arquivo(Path(nome).stem)[:80], Path(nome).suffix.lower()[:10]
+            sufixo = re.sub(r"[^.a-z0-9]", "", sufixo)
+            if sufixo == ".pdf" and projeto:
+                pasta = COFRE / projeto["nota"][:-3]
+            else:
+                pasta = COFRE / "entrada" / "anexos"
+                base = f"{datetime.now():%Y-%m-%d %H%M%S} {base}"
+            pasta.mkdir(parents=True, exist_ok=True)
+            destino, n = pasta / f"{base}{sufixo}", 2
+            while destino.exists():
+                destino, n = pasta / f"{base} ({n}){sufixo}", n + 1
+            destino.write_bytes(dados)
+            caminhos.append(destino.relative_to(COFRE).as_posix())
+        return caminhos
+
     # ---------- materiais ----------
 
     async def converter_materiais(self) -> None:
@@ -447,6 +491,16 @@ class Jarvis:
             await asyncio.sleep(1)
 
 
+def contar_anexos(anexos: list[str] | None) -> str:
+    if not anexos:
+        return ""
+    lista = "\n".join(f"- {a}" for a in anexos)
+    return (
+        "[Nota do programa: o usuário anexou estes arquivos, já gravados no cofre. Leia-os com a ferramenta "
+        f"Read antes de responder. Imagens costumam ser prints de tela.\n{lista}]\n\n"
+    )
+
+
 def silencio(taxa: int) -> bytes:
     """Pausa curta entre frases."""
     return bytes(2 * int(taxa * 0.12))
@@ -495,7 +549,7 @@ async def somente_local(request: Request, seguir):
         return PlainTextResponse("Acesso negado", 403)
     resposta = await seguir(request)
     resposta.headers["Content-Security-Policy"] = (
-        "default-src 'none'; script-src 'self' blob:; style-src 'self'; "
+        "default-src 'none'; script-src 'self' blob:; style-src 'self'; img-src blob:; "
         f"connect-src 'self' ws://localhost:{PORTA} ws://127.0.0.1:{PORTA}; frame-ancestors 'none'"
     )
     resposta.headers["Cache-Control"] = "no-store"
@@ -565,4 +619,4 @@ if __name__ == "__main__":
         print("O Jarvis já está aberto.")
         webbrowser.open(f"http://localhost:{PORTA}")
     else:
-        uvicorn.run(app, host="127.0.0.1", port=PORTA, log_level="warning")
+        uvicorn.run(app, host="127.0.0.1", port=PORTA, log_level="warning", ws_max_size=64 * 2**20)

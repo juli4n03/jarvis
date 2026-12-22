@@ -84,6 +84,10 @@ O que faz funcionar:
 
 Para reinstalar as bibliotecas, rode `uv sync` dentro de `app`.
 
+## Anexos
+
+O clipe ao lado da caixa de texto anexa arquivos. Também dá para colar com Ctrl+V um print ou um arquivo copiado, ou arrastar arquivos para a janela. Texto colado continua indo para a caixa. Os anexos são gravados em `entrada/anexos/` no cofre, até 40 MB cada, e o Claude lê antes de responder. Numa conversa de projeto, os PDFs vão para a pasta do projeto e viram material de estudo.
+
 ## Materiais de estudo
 
 Cada projeto tem uma pasta no cofre com o mesmo nome (`projetos/<Nome>/`). Solte ali o PDF que o professor mandou. Em até meio minuto, o Jarvis converte o arquivo em `projetos/<Nome>/materiais/<Livro>/`: um índice com os capítulos e uma nota por capítulo, com o texto de cada página e um link que abre aquela página no PDF. O link do livro entra na nota do projeto. Nas conversas do projeto, o Claude abre só o capítulo que precisa e cita a página.

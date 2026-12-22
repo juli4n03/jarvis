@@ -181,3 +181,12 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px minma
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* anexos */
+#anexar.icone { display: grid; place-items: center; padding: 6px 10px; border: 0; color: var(--suave); }
+#anexar.icone:hover { color: var(--texto); }
+#anexos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 20px 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 240px; padding: 3px 4px 3px 10px; border: 1px solid var(--linha-forte); border-radius: 999px; font-size: .8125rem; color: var(--suave); background: var(--elevado); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chip img { width: 22px; height: 22px; object-fit: cover; border-radius: 4px; }
+.chip button { padding: 0 7px; border: 0; line-height: 1.4; color: var(--suave); }
+.msg .chip { display: flex; margin-top: 6px; padding-right: 10px; }

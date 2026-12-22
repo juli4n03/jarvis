@@ -96,7 +96,17 @@ function receber(m) {
   switch (m.tipo) {
     case "pronto": pronto = true; break;
     case "calar": geracao = m.geracao; bolha = null; ferramenta = ""; ocupado = false; calar(); break;
-    case "voce": transcrevendo = false; ocupado = true; mensagem("voce", m.texto); break;
+    case "voce": {
+      transcrevendo = false; ocupado = true;
+      const el = mensagem("voce", m.texto);
+      for (const nome of m.anexos ?? []) {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = nome;
+        el.append(chip);
+      }
+      break;
+    }
     case "vazio": transcrevendo = false; retomar(); break;
     case "texto":
       ocupado = true;
@@ -553,6 +563,75 @@ function pararTela() {
   atualizar();
 }
 
+// ---------- anexos ----------
+const LIMITE_ANEXO = 40 * 2 ** 20;
+let pendentes = [];
+
+function anexar(arquivos) {
+  for (const arquivo of arquivos) {
+    if (arquivo.size > LIMITE_ANEXO) { mensagem("erro", `${arquivo.name} passa de 40 MB.`); continue; }
+    if (pendentes.length >= 10) { mensagem("erro", "No máximo dez anexos por vez."); break; }
+    let nome = arquivo.name;
+    if (!nome || nome === "image.png") {  // print colado da área de transferência
+      const agora = new Date();
+      nome = `print ${agora.toLocaleTimeString("pt-BR").replaceAll(":", "")}.${(arquivo.type.split("/")[1] || "png")}`;
+    }
+    pendentes.push({ nome, arquivo });
+  }
+  mostrarAnexos();
+  $("texto").focus();
+}
+
+function mostrarAnexos() {
+  const area = $("anexos");
+  area.replaceChildren(...pendentes.map((a, i) => {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    if (a.arquivo.type.startsWith("image/")) {
+      const img = document.createElement("img");
+      img.src = URL.createObjectURL(a.arquivo);
+      img.alt = "";
+      img.onload = () => URL.revokeObjectURL(img.src);
+      chip.append(img);
+    }
+    chip.append(a.nome);
+    const tirar = document.createElement("button");
+    tirar.type = "button";
+    tirar.textContent = "×";
+    tirar.setAttribute("aria-label", `Remover ${a.nome}`);
+    tirar.onclick = () => { pendentes.splice(i, 1); mostrarAnexos(); };
+    chip.append(tirar);
+    return chip;
+  }));
+  area.hidden = !pendentes.length;
+}
+
+function base64(arquivo) {
+  return new Promise((resolver, falhar) => {
+    const leitor = new FileReader();
+    leitor.onload = () => resolver(String(leitor.result).split(",")[1] ?? "");
+    leitor.onerror = () => falhar(leitor.error);
+    leitor.readAsDataURL(arquivo);
+  });
+}
+
+$("anexar").onclick = () => $("arquivo").click();
+$("arquivo").onchange = () => { anexar($("arquivo").files); $("arquivo").value = ""; };
+// Ctrl+V com imagem ou arquivo copiado vira anexo; texto colado continua indo para a caixa.
+addEventListener("paste", (e) => {
+  const arquivos = [...(e.clipboardData?.files ?? [])];
+  if (!arquivos.length) return;
+  e.preventDefault();
+  anexar(arquivos);
+});
+// Arrastar arquivos para a janela também anexa.
+addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); });
+addEventListener("drop", (e) => {
+  if (!e.dataTransfer?.files.length) return;
+  e.preventDefault();
+  anexar(e.dataTransfer.files);
+});
+
 $("tela").onclick = compartilharTela;
 $("microfone").onclick = alternarMicrofone;
 $("parar").onclick = parar;
@@ -574,11 +653,15 @@ for (const sugestao of document.querySelectorAll(".sugestoes button")) {
 $("formulario").onsubmit = async (e) => {
   e.preventDefault();
   const texto = $("texto").value.trim();
-  if (!texto) return;
+  if (!texto && !pendentes.length) return;
   saida ??= new AudioContext();
   if (!medidor) { medidor = saida.createAnalyser(); medidor.fftSize = 512; medidor.connect(saida.destination); }
-  enviar({ tipo: "texto", texto });
+  if (pendentes.length) $("estado").textContent = "Enviando os anexos…";
+  const anexos = await Promise.all(pendentes.map(async (a) => ({ nome: a.nome, dados: await base64(a.arquivo) })));
+  enviar({ tipo: "texto", texto, anexos });
   $("texto").value = "";
+  pendentes = [];
+  mostrarAnexos();
 };
 addEventListener("keydown", async (e) => {
   if (e.key === "Escape" && document.body.classList.contains("historico-aberto")) return fecharHistorico();
