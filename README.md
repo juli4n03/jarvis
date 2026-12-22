@@ -86,6 +86,10 @@ O que faz funcionar:
 
 Para reinstalar as bibliotecas, rode `uv sync` dentro de `app`.
 
+## Backup do cofre
+
+Uma vez por dia, com o Jarvis aberto, o cofre inteiro vira um commit no repositório privado indicado em `[backup]` no `config.toml` (hoje, `cofre-backup` no seu GitHub). Arquivos acima de 50 MB e o estado das janelas do Obsidian ficam de fora. Para recuperar uma nota apagada ou estragada, peça ao Jarvis ou use `git log` e `git checkout` dentro do cofre.
+
 ## Testes e log
 
 Rode `uv run python -m pytest -q tests` dentro de `app`. Os testes não usam a rede nem tocam no cofre ou em `dados/`. O que aparece na janela preta também fica em `dados/jarvis.log`, até três arquivos de 1 MB.

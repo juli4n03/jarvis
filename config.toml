@@ -80,3 +80,11 @@ vocabulario = "Jarvis, Claude, Gemini, Obsidian, Databricks, Polars, Python"
 # "silero": o servidor detecta a fala com o Silero VAD (distingue voz de ruído). "volume": a tela decide pelo volume.
 detector = "silero"
 silencio_ms = 600      # pausa que encerra a fala no modo silero; aumente se ele cortar você no meio
+
+[backup]
+# Um commit do cofre por dia, enviado a um repositório privado. Para recuperar algo: git log no cofre.
+ativo = true
+remoto = "https://github.com/juli4n03/cofre-backup.git"
+horas = 24
+autor_nome = "juli4n03"
+autor_email = "110416349+juli4n03@users.noreply.github.com"

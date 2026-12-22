@@ -292,6 +292,7 @@ async def ciclo(app: FastAPI):
         asyncio.create_task(jarvis.acompanhar_consumo()),
         asyncio.create_task(jarvis.resumir_conversas()),
         asyncio.create_task(jarvis.converter_materiais()),
+        asyncio.create_task(jarvis.fazer_backup()),
     ]
     log.info(f"Jarvis pronto em http://localhost:{PORTA}  (feche esta janela para desligar)")
     if CONFIG.get("abrir_navegador", True):

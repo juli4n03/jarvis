@@ -3,13 +3,40 @@
 import asyncio
 import time
 
+import backup
 import consumo
 import historico
 import materiais
-from ambiente import CONFIG, log
+from ambiente import CONFIG, COFRE, RAIZ, log
 
 
 class RotinasMixin:
+    # ---------- backup do cofre ----------
+
+    async def fazer_backup(self) -> None:
+        """Um commit do cofre por dia, enviado ao repositório privado do [backup] no config.toml."""
+        opcoes = CONFIG.get("backup", {})
+        if not opcoes.get("ativo"):
+            return
+        estado = RAIZ / "dados" / "backup.json"
+        intervalo = float(opcoes.get("horas", 24)) * 3600
+        autor = (opcoes.get("autor_nome", "Jarvis"), opcoes.get("autor_email", "jarvis@localhost"))
+        await asyncio.sleep(60)  # deixa o Jarvis abrir antes
+        while True:
+            if time.time() - backup.ultimo(estado) >= intervalo:
+                try:
+                    await asyncio.to_thread(backup.preparar, COFRE, opcoes.get("remoto", ""), autor)
+                    feito = await asyncio.to_thread(backup.fazer, COFRE)
+                    await asyncio.to_thread(backup.marcar, estado, time.time(), feito)
+                    log.info(f"Backup do cofre: {feito['mudados']} arquivos mudados, enviado: {feito['enviado']}.")
+                    if feito["grandes"]:
+                        await self.enviar({"tipo": "nota", "texto": (
+                            f"Backup do cofre feito, mas {len(feito['grandes'])} arquivos passam de 50 MB e ficaram de fora.")})
+                except Exception as erro:
+                    log.warning(f"Backup do cofre falhou: {type(erro).__name__}: {erro}")
+                    await self.enviar({"tipo": "erro", "texto": "O backup do cofre falhou. Tento de novo em uma hora."})
+            await asyncio.sleep(3600)
+
     # ---------- materiais ----------
 
     async def converter_materiais(self) -> None:

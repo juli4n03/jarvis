@@ -38,6 +38,7 @@ O Jarvis é um assistente por voz em português. Ele roda no próprio PC: um ser
 | `app/fala.py` | Fila de fala: junta frases, escolhe Gemini ou Kokoro, manda o áudio |
 | `app/tela.py` | Modo tela: liga o `AoVivo` à conversa e passa a transcrição ao Claude depois |
 | `app/anexos.py` | Grava os anexos no cofre e monta a nota para o Claude |
+| `app/backup.py` | Commit diário do cofre, enviado a um repositório privado |
 | `app/rotinas.py` | Tarefas de fundo: conversão de PDFs, resumos, medidores, lista de conversas |
 | `app/tests/` | Testes automáticos (`uv run python -m pytest -q tests`), sem rede e sem tocar no cofre |
 | `app/cerebro.py` | Sessão contínua com o Claude Code: opções, permissões, leitura do streaming, retomada e resumos |

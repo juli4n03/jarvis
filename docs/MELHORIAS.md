@@ -28,7 +28,7 @@ Levantadas em 21/12/2026, lendo o código inteiro. A ordem é pelo valor para o 
 ## Prioridade baixa
 
 13. **Configuração de exemplo.** Versionar um `config.exemplo.toml` sem caminhos pessoais. O `config.toml` real ficaria fora do git, e o servidor copia o exemplo se ele faltar.
-14. **Backup do cofre.** As permissões barram os comandos comuns de exclusão, mas um script pode apagar arquivos sem passar por elas. Fazer um commit automático diário do cofre num repositório privado dá como desfazer qualquer coisa.
+14. ~~**Backup do cofre.**~~ Feito em 22/12/2026 (`backup.py`, repositório privado `cofre-backup`). As permissões barram os comandos comuns de exclusão, mas um script pode apagar arquivos sem passar por elas. Fazer um commit automático diário do cofre num repositório privado dá como desfazer qualquer coisa.
 15. **Indicador de modelo por mensagem.** Mostrar em cada bolha se quem respondeu foi o Claude, o Gemini ou o modo tela, e qual voz falou.
 16. **Testar a interface.** Um teste com Playwright que abre a página, simula as mensagens do servidor e confere a barra lateral, os cartões de aprovação e o modo tela.
 17. **Instalação reproduzível.** Hoje é só Windows com GPU NVIDIA. Documentar a instalação do zero: `uv sync`, baixar os modelos e criar o atalho, com um script `instalar.ps1`.
