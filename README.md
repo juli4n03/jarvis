@@ -74,6 +74,7 @@ O que faz funcionar:
   - `consumo.py`: medidores de consumo do Claude e do Gemini
   - `historico.py`: conversas, projetos e resumos da barra lateral
   - `ao_vivo.py`: modo tela com o Gemini ao vivo
+  - `materiais.py`: converte os PDFs dos projetos em notas por capítulo
   - `web/`: a tela
   - `jarvis.ico`: o ícone do atalho
 - `modelos/`: Whisper e Kokoro (cerca de 2 GB)
@@ -82,6 +83,12 @@ O que faz funcionar:
 - `docs/`: arquitetura, diagrama do fluxo (`pipeline.canvas`, abre no Obsidian) e melhorias
 
 Para reinstalar as bibliotecas, rode `uv sync` dentro de `app`.
+
+## Materiais de estudo
+
+Cada projeto tem uma pasta no cofre com o mesmo nome (`projetos/<Nome>/`). Solte ali o PDF que o professor mandou. Em até meio minuto, o Jarvis converte o arquivo em `projetos/<Nome>/materiais/<Livro>/`: um índice com os capítulos e uma nota por capítulo, com o texto de cada página e um link que abre aquela página no PDF. O link do livro entra na nota do projeto. Nas conversas do projeto, o Claude abre só o capítulo que precisa e cita a página.
+
+Ao estudar, o Jarvis cria notas de conceitos em `notas/`, como `Teorema de Bayes.md`. Cada uma traz links para a página de origem e para os conceitos relacionados, e o grafo do Obsidian vai mostrando o que você aprendeu. As regras ficam no `CLAUDE.md` do cofre. PDFs escaneados, sem texto, ainda não são lidos; o Jarvis avisa quando encontra um.
 
 ## Modo tela
 

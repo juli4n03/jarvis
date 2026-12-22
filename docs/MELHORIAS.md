@@ -4,7 +4,7 @@ Levantadas em 21/12/2026, lendo o código inteiro. A ordem é pelo valor para o 
 
 ## Prioridade alta
 
-1. **Ler PDFs e livros de estudo.** É o uso principal, e hoje depende do Claude abrir o PDF por conta própria a cada conversa. Proposta: soltar o PDF na pasta do projeto e o Jarvis converter para Markdown, com capítulos e páginas, em `projetos/<Nome>/materiais/`. A nota do projeto ganha um índice. Assim, cada conversa cita a página e não relê o livro inteiro, o que poupa limite do plano.
+1. ~~**Ler PDFs e livros de estudo.**~~ Feito em 21/12/2026 (`materiais.py`). Falta ler PDF escaneado com OCR. É o uso principal, e hoje depende do Claude abrir o PDF por conta própria a cada conversa. Proposta: soltar o PDF na pasta do projeto e o Jarvis converter para Markdown, com capítulos e páginas, em `projetos/<Nome>/materiais/`. A nota do projeto ganha um índice. Assim, cada conversa cita a página e não relê o livro inteiro, o que poupa limite do plano.
 2. **Testes automatizados.** Não existe nenhum. Começar pelo que é lógica pura e quebra calado:
    - `gemini.extrair_pergunta`;
    - `DivisorDeFrases`;

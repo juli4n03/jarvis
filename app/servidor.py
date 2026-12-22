@@ -22,6 +22,7 @@ import ao_vivo
 import consumo
 import gemini
 import historico
+import materiais
 
 RAIZ = Path(__file__).parent.parent
 CONFIG = tomllib.loads((RAIZ / "config.toml").read_text(encoding="utf-8"))
@@ -29,6 +30,7 @@ PORTA = CONFIG["porta"]
 COFRE = RAIZ / CONFIG["cofre"]  # caminho absoluto, ou relativo a esta pasta
 consumo.configurar(CONFIG["consumo"] | {"modelo_voz": CONFIG["fala"]["modelo_gemini"]})
 historico.configurar(COFRE)
+materiais.configurar(COFRE, RAIZ / "dados" / "materiais.json")
 HOSTS = {f"localhost:{PORTA}", f"127.0.0.1:{PORTA}"}
 ORIGENS = {f"http://{h}" for h in HOSTS}
 
@@ -245,7 +247,9 @@ class Jarvis:
         return (
             f'[Nota do programa: esta conversa faz parte do projeto "{projeto["nome"]}". Antes de responder, '
             f'leia a nota {projeto["nota"]} no cofre e use o contexto dela. Grave lá o que for duradouro sobre '
-            "o projeto, como materiais, decisões e combinados.]\n\n"
+            "o projeto, como materiais, decisões e combinados. Os PDFs do projeto já estão convertidos em notas por "
+            "capítulo em projetos/<projeto>/materiais/: comece pelo índice de cada livro, abra só o capítulo "
+            "necessário e cite a página.]\n\n"
         )
 
     async def ouvir(self, dados: bytes) -> None:
@@ -359,6 +363,26 @@ class Jarvis:
                 self.resposta = ""
                 await self.enviar({"tipo": "fim"})
 
+    # ---------- materiais ----------
+
+    async def converter_materiais(self) -> None:
+        """Procura PDFs novos nas pastas dos projetos e converte um por vez."""
+        await asyncio.sleep(10)
+        while True:
+            for pdf in await asyncio.to_thread(materiais.pendentes):
+                await self.enviar({"tipo": "nota", "texto": f"Lendo o PDF {pdf.name}…"})
+                try:
+                    feito = await asyncio.to_thread(materiais.converter, pdf)
+                except Exception as erro:
+                    print(f"Materiais: não converti {pdf}: {type(erro).__name__}: {erro}")
+                    await self.enviar({"tipo": "erro", "texto": f"Não consegui ler o PDF {pdf.name}."})
+                    continue
+                aviso = f" {feito['sem_texto']} páginas estão sem texto." if feito["sem_texto"] else ""
+                await self.enviar({"tipo": "nota", "texto": (
+                    f"{feito['livro']} pronto: {feito['paginas']} páginas em {feito['partes']} partes, "
+                    f"no projeto {feito['projeto']}.{aviso}")})
+            await asyncio.sleep(20)
+
     # ---------- histórico ----------
 
     async def enviar_historico(self) -> None:
@@ -450,6 +474,7 @@ async def ciclo(app: FastAPI):
         asyncio.create_task(jarvis.executar_fala()),
         asyncio.create_task(jarvis.acompanhar_consumo()),
         asyncio.create_task(jarvis.resumir_conversas()),
+        asyncio.create_task(jarvis.converter_materiais()),
     ]
     print(f"Jarvis pronto em http://localhost:{PORTA}  (feche esta janela para desligar)")
     if CONFIG.get("abrir_navegador", True):

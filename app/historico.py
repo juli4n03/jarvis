@@ -197,11 +197,13 @@ def criar_projeto(nome: str) -> str:
         nota = f"projetos/{_nome_de_arquivo(nome)}.md"
         arquivo = _cofre / nota
         arquivo.parent.mkdir(exist_ok=True)
+        arquivo.with_suffix("").mkdir(exist_ok=True)  # pasta onde o usuário solta os PDFs
         if not arquivo.exists():
             arquivo.write_text(
                 f"# {nome}\n\n"
                 "Contexto deste projeto. O Jarvis lê esta nota em toda conversa do projeto.\n\n"
-                "## Objetivo\n\n\n## Materiais\n\nPDFs, livros e notas usados (links [[assim]]).\n\n"
+                "## Objetivo\n\n\n## Materiais\n\nSolte os PDFs na pasta deste projeto: o Jarvis converte cada um em notas "
+                "por capítulo e põe o link aqui.\n\n"
                 "## Combinados\n\nComo o Jarvis deve trabalhar aqui.\n",
                 encoding="utf-8",
             )

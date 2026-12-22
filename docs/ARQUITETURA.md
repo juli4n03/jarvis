@@ -24,6 +24,7 @@ O Jarvis é um assistente por voz em português. Ele roda no próprio PC: um ser
 | Projetos com nota de contexto no cofre | Testado nas partes de trás |
 | Modo tela com o Gemini ao vivo | Testado de ponta a ponta sem o navegador (imagem e voz sintética) |
 | Registro diário das conversas no cofre | Funcionando |
+| PDFs dos projetos convertidos em notas por capítulo e página | Testado com um PDF gerado; nenhum material real ainda |
 
 ## Componentes
 
@@ -38,6 +39,7 @@ O Jarvis é um assistente por voz em português. Ele roda no próprio PC: um ser
 | `app/ao_vivo.py` | Sessão ao vivo do Gemini (Live API), com reconexão por handle |
 | `app/voz.py` | Whisper (escuta), Kokoro (fala local) e divisor de frases |
 | `app/historico.py` | Lê as sessões do Claude Code, monta a lista, guarda fixadas, projetos e resumos |
+| `app/materiais.py` | Converte os PDFs de `projetos/<Nome>/` em índice e capítulos, com PyMuPDF4LLM |
 | `app/consumo.py` | Tokens e custos do Claude e do Gemini, cotação do dólar e saldo |
 | `app/web/` | Interface: `index.html`, `app.js` (microfone, VAD, áudio, barra lateral) e `estilo.css` |
 | `dados/` | Estado local (fora do git): `sessao.json`, `consumo.json`, `historico.json` |
@@ -79,7 +81,17 @@ O Claude Code grava cada sessão em `~/.claude/projects/<cofre>/<uuid>.jsonl`. O
 3. `AoVivo` mantém uma sessão `gemini-live-1` com voz Charon, transcrição de entrada e saída, janela deslizante e retomada por handle quando chega um `go_away`.
 4. O áudio de resposta (24 kHz) usa o mesmo canal de áudio. Quando o usuário interrompe, chega `interrupted` e a tela é calada.
 
-### 6. Consumo
+### 6. Materiais de estudo
+
+1. A cada 20 s, `converter_materiais` procura PDFs novos ou alterados em `projetos/*/`, comparando tamanho e data com `dados/materiais.json`.
+2. O PyMuPDF4LLM extrai o Markdown de cada página, sem OCR. O sumário do PDF, no nível 1, define os capítulos. Sem sumário, as partes são de 15 páginas.
+3. O resultado vai para `materiais/<Livro>/`:
+   - um índice com frontmatter;
+   - uma nota por capítulo, com `## Página N` e o link `[[arquivo.pdf#page=N]]`;
+   - o link do livro na nota do projeto.
+4. Na conversa do projeto, a nota do programa manda o Claude começar pelo índice. O `CLAUDE.md` do cofre manda criar notas de conceito ligadas às páginas: é esse o "cérebro".
+
+### 7. Consumo
 
 - Claude: os eventos de limite viram porcentagens das janelas de 5 horas e da semana. Os tokens são contados por diferença entre respostas.
 - Gemini: o uso informado pelo Google vezes os preços do `config.toml`, convertido pela PTAX. O saldo é informado à mão e descontado.
