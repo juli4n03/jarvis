@@ -1,5 +1,6 @@
 """Gemini: segunda opinião (envia só a pergunta, sem notas nem histórico) e voz do Jarvis."""
 
+import logging
 import asyncio
 import base64
 import re
@@ -12,6 +13,8 @@ from pathlib import Path
 from google import genai
 
 import consumo
+
+log = logging.getLogger("jarvis")
 
 ARQUIVO_CHAVE = Path(__file__).parent.parent / "chaves.env"
 ESPERA_INICIAL = 4  # segundos até a primeira palavra, antes de trocar de modelo
@@ -65,7 +68,7 @@ def extrair_pergunta(texto: str) -> str | None:
     return None
 
 
-def _ler_chave() -> str:
+def ler_chave() -> str:
     try:
         linhas = ARQUIVO_CHAVE.read_text(encoding="utf-8-sig").splitlines()
     except OSError:
@@ -82,7 +85,7 @@ async def perguntar(
 ) -> AsyncIterator[str]:
     """Entrega a resposta aos pedaços. Se o modelo principal estiver lotado, usa o reserva."""
     cliente = genai.Client(
-        api_key=_ler_chave(),
+        api_key=ler_chave(),
         # Por voz, trocar de modelo é melhor do que o SDK repetir o pedido em silêncio.
         http_options={"retry_options": {"attempts": 1}},
     )
@@ -102,7 +105,7 @@ async def perguntar(
             except StopAsyncIteration:
                 raise ErroGemini("O Gemini não devolveu nenhuma resposta.") from None
             except Exception as erro:
-                explicacao = _explicar(erro, modelo)
+                explicacao = explicar_erro(erro, modelo)
                 if _vale_trocar(erro):
                     _falhou_em[modelo] = time.monotonic()
                 if modelo == modelos[-1] or not _vale_trocar(erro):
@@ -113,7 +116,7 @@ async def perguntar(
                 async for pedaco in pedacos:
                     yield pedaco
             except Exception as erro:
-                raise ErroGemini(_explicar(erro, modelo)) from erro
+                raise ErroGemini(explicar_erro(erro, modelo)) from erro
             return
     finally:
         await cliente.aio.aclose()
@@ -173,9 +176,9 @@ def _vale_trocar(erro: Exception) -> bool:
     return isinstance(erro, TimeoutError) or codigo in (404, 429) or (codigo or 0) >= 500
 
 
-def _explicar(erro: Exception, modelo: str) -> str:
+def explicar_erro(erro: Exception, modelo: str) -> str:
     codigo = codigo_do_erro(erro)
-    print(f"Gemini ({modelo}): {type(erro).__name__} {codigo}: {erro}")
+    log.info(f"Gemini ({modelo}): {type(erro).__name__} {codigo}: {erro}")
     if codigo == 402:
         return "Os créditos do Gemini acabaram. Recarregue no Google AI Studio."
     if codigo == 429:
@@ -198,7 +201,7 @@ _cliente_voz: tuple[str, genai.Client] | None = None
 async def falar(texto: str, modelo: str, voz: str) -> AsyncIterator[bytes]:
     """Entrega o áudio (PCM de 16 bits, mono, 24 kHz) à medida que o Google o gera."""
     global _cliente_voz
-    chave = _ler_chave()
+    chave = ler_chave()
     if not _cliente_voz or _cliente_voz[0] != chave:  # reaproveita a conexão entre as frases
         opcoes = {"api_version": "v1beta", "retry_options": {"attempts": 1}}
         _cliente_voz = chave, genai.Client(api_key=chave, http_options=opcoes)

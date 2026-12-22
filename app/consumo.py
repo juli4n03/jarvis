@@ -5,6 +5,7 @@ cada janela de limite. O Google não oferece API de saldo: você informa o saldo
 desconta o custo estimado de cada pedido que ele mesmo faz.
 """
 
+import logging
 import json
 import math
 import threading
@@ -12,6 +13,8 @@ import time
 import urllib.request
 from datetime import date, datetime, timedelta
 from pathlib import Path
+
+log = logging.getLogger("jarvis")
 
 RAIZ = Path(__file__).parent.parent
 ARQUIVO = RAIZ / "dados" / "consumo.json"
@@ -112,7 +115,7 @@ def atualizar_dolar() -> None:
             cotacoes = json.load(resposta)["value"]
         ultima = max(cotacoes, key=lambda c: c["dataHoraCotacao"])
     except Exception as erro:
-        print(f"Cotação do dólar indisponível agora: {erro}")
+        log.info(f"Cotação do dólar indisponível agora: {erro}")
         return
     with _trava:
         _carregar()["dolar"] = {"valor": float(ultima["cotacaoVenda"]), "data": ultima["dataHoraCotacao"][:10]}

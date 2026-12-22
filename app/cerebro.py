@@ -1,5 +1,6 @@
 """Conversa contínua com o Claude Code pelo SDK oficial, usando o login que já existe no PC."""
 
+import logging
 import asyncio
 import json
 import time
@@ -19,6 +20,8 @@ from claude_agent_sdk import (
     ToolUseBlock,
     query,
 )
+
+log = logging.getLogger("jarvis")
 
 RAIZ = Path(__file__).parent.parent
 
@@ -160,7 +163,7 @@ class Cerebro:
                 falhas += 1
                 if retomando and falhas > 1:  # a conversa antiga pode não existir mais
                     self._gravar_sessao(None)
-                print(f"Claude: {erro}")
+                log.info(f"Claude: {erro}")
                 await self.emitir({"tipo": "erro", "texto": f"Falha na conexão com o Claude: {erro}"})
                 await asyncio.sleep(min(2**falhas, 60))
             finally:

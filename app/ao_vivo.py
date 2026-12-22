@@ -4,6 +4,7 @@ O navegador manda o microfone (PCM de 16 bits, 16 kHz) e um quadro JPEG por segu
 O Gemini responde falando (PCM de 24 kHz) e o texto das falas aparece na conversa.
 """
 
+import logging
 import asyncio
 from collections.abc import Awaitable, Callable
 
@@ -12,6 +13,8 @@ from google.genai import types
 
 import consumo
 import gemini
+
+log = logging.getLogger("jarvis")
 
 TAXA_SAIDA = 24_000
 INSTRUCOES = """Você é o Jarvis, assistente por voz do usuário, agora no modo tela: \
@@ -61,7 +64,7 @@ class AoVivo:
 
     async def executar(self) -> None:
         """Mantém a sessão até ser cancelado; reconecta quando o Google avisa que vai cair."""
-        cliente = genai.Client(api_key=gemini._ler_chave(), http_options={"api_version": "v1beta"})
+        cliente = genai.Client(api_key=gemini.ler_chave(), http_options={"api_version": "v1beta"})
         try:
             falhas = 0
             while True:
@@ -77,9 +80,9 @@ class AoVivo:
                     raise
                 except Exception as erro:
                     falhas += 1
-                    print(f"Modo tela ({self.modelo}): {type(erro).__name__}: {erro}")
+                    log.info(f"Modo tela ({self.modelo}): {type(erro).__name__}: {erro}")
                     if falhas >= 2 or not self.handle:
-                        raise gemini.ErroGemini(gemini._explicar(erro, self.modelo)) from erro
+                        raise gemini.ErroGemini(gemini.explicar_erro(erro, self.modelo)) from erro
                 await asyncio.sleep(0.5)
         finally:
             await cliente.aio.aclose()

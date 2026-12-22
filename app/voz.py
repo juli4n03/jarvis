@@ -1,5 +1,6 @@
 """Voz local: Whisper transcreve e Kokoro fala, tudo no computador."""
 
+import logging
 import os
 import re
 import site
@@ -7,6 +8,8 @@ import threading
 from pathlib import Path
 
 import numpy as np
+
+log = logging.getLogger("jarvis")
 
 # As DLLs da CUDA vêm pelo pip e precisam estar visíveis antes de carregar o ctranslate2.
 for _base in site.getsitepackages():
@@ -34,7 +37,7 @@ class Escuta:
             self.transcrever(np.zeros(TAXA_ESCUTA, dtype=np.float32), usar_vad=False)
             self.dispositivo = "GPU"
         except Exception as erro:  # sem CUDA utilizável: segue na CPU, mais devagar
-            print(f"Whisper: GPU indisponível ({erro}); usando CPU.")
+            log.info(f"Whisper: GPU indisponível ({erro}); usando CPU.")
             self.whisper = WhisperModel(caminho, device="cpu", compute_type="int8")
             self.dispositivo = "CPU"
 
@@ -60,7 +63,7 @@ class Fala:
         try:
             self._carregar([gpu, "CPUExecutionProvider"])
         except Exception as erro:
-            print(f"Kokoro: GPU indisponível ({erro}); usando CPU.")
+            log.info(f"Kokoro: GPU indisponível ({erro}); usando CPU.")
             self._carregar(["CPUExecutionProvider"])
 
     def _carregar(self, provedores: list) -> None:
